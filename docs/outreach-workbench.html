@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="description" content="Outreach Workbench — Engineering write-up by Dillan Hoyos on local-first browser automation, human-in-the-loop safety, and AI-assisted research.">
+	<title>Outreach Workbench — Dillan Hoyos</title>
+
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+	<link rel="stylesheet" href="css/minimal.css">
+</head>
+<body>
+
+	<main class="container">
+		<header class="hero">
+			<div class="hero-top">
+				<h1>Outreach Workbench</h1>
+				<nav class="nav">
+					<a href="index.html">&larr; Back to Portfolio</a>
+				</nav>
+			</div>
+			<p class="subtitle">
+				A local-first, single-operator workspace for researching prospects and sending reviewed connection invitations over a persistent live browser.
+			</p>
+			<div class="links">
+				<a href="https://github.com/dillanhoyos/outreach-workbench" target="_blank" rel="noopener">GitHub Repository</a>
+			</div>
+		</header>
+
+		<section class="section">
+			<h2>Overview</h2>
+			<p class="section-note">
+				Outreach Workbench combines prospect research, a lightweight CRM, and sequential invitation sending in one local web app backed by SQLite, Docker Compose, and an authenticated JSON API.
+			</p>
+			<p class="section-note">
+				Instead of running headless scrapers with stored credentials, it embeds a live Chrome session via VNC so the operator signs in directly (including 2FA) and shares that single persistent browser across Research, Outreach, and Inbox reading.
+			</p>
+		</section>
+
+		<section class="section">
+			<h2>Engineering Challenges &amp; Design</h2>
+			<ul class="list">
+				<li>
+					<div class="row-head">
+						<strong>1. Safe Browser Automation &amp; Idempotency</strong>
+						<span class="meta">State &amp; Verification</span>
+					</div>
+					<p>Automated outreach fails badly when UI selectors shift or network requests time out. Before sending a single invitation, the outreach runner verifies the active browser session, recipient name, and company on the page. If a send outcome is ambiguous, it is marked <code>uncertain</code> and blocked from automatic retries.</p>
+				</li>
+				<li>
+					<div class="row-head">
+						<strong>2. Isolating Demo &amp; Live Environments</strong>
+						<span class="meta">SQLite &bull; Docker</span>
+					</div>
+					<p>To let anyone test the full workflow without external accounts, demo mode runs against a separate SQLite database with fixed fictional leads. Live mode uses its own database volume and VNC-backed browser profile, ensuring fictional test contacts can never be sent in live mode.</p>
+				</li>
+				<li>
+					<div class="row-head">
+						<strong>3. Bounded AI Assistance</strong>
+						<span class="meta">Codex &bull; Jev</span>
+					</div>
+					<p>AI is constrained to planning and disambiguation rather than autonomous sending. Codex prepares a research plan for human review before bounded browser discovery runs, and optional Jev assistance only helps select among visible Connect controls on a verified profile—it cannot invent URLs or bypass approvals.</p>
+				</li>
+				<li>
+					<div class="row-head">
+						<strong>4. Long-Running Jobs &amp; Local-First Ops</strong>
+						<span class="meta">Python &bull; Compose</span>
+					</div>
+					<p>Browser research and sequential batches run asynchronously and return a job ID immediately, with the UI polling job history. The entire stack runs as a non-root container bound to localhost with no external hosting required.</p>
+				</li>
+			</ul>
+		</section>
+
+		<footer class="footer">
+			<span>&copy; 2026 Dillan Hoyos</span>
+			<a href="index.html">Back to Portfolio</a>
+		</footer>
+	</main>
+
+</body>
+</html>
