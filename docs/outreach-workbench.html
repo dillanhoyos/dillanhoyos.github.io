@@ -3,81 +3,570 @@
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<meta name="description" content="Outreach Workbench — Engineering write-up by Dillan Hoyos on local-first browser automation, human-in-the-loop safety, and AI-assisted research.">
-	<title>Outreach Workbench — Dillan Hoyos</title>
+	<meta name="description" content="How I scaled LinkedIn outreach from 50 to 200 messages/week using VNC browsers, daily Codex cron jobs, and an Investigator discovery graph — and packaged it as Outreach Workbench.">
+	<title>Building Outreach Workbench — Dillan Hoyos</title>
 
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-	<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+	<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 	<link rel="stylesheet" href="css/minimal.css">
+	<style>
+		.article-meta {
+			display: flex;
+			gap: 16px;
+			flex-wrap: wrap;
+			font-family: var(--font-mono);
+			font-size: 0.78rem;
+			color: var(--muted);
+			margin-bottom: 16px;
+		}
+		.prose p {
+			color: #d1d5db;
+			margin-bottom: 16px;
+			font-size: 0.96rem;
+		}
+		.prose h3 {
+			font-size: 1.08rem;
+			font-weight: 600;
+			color: var(--text);
+			margin: 28px 0 10px;
+		}
+		.prose code {
+			font-family: var(--font-mono);
+			font-size: 0.84rem;
+			background: #161920;
+			border: 1px solid var(--border);
+			padding: 1px 6px;
+			border-radius: 4px;
+			color: #e5e7eb;
+		}
+		.metrics-strip {
+			display: grid;
+			grid-template-columns: repeat(3, 1fr);
+			gap: 12px;
+			margin: 24px 0;
+		}
+		.metric-box {
+			border: 1px solid var(--border);
+			background: #111318;
+			border-radius: 6px;
+			padding: 14px 16px;
+		}
+		.metric-val {
+			font-family: var(--font-mono);
+			font-size: 1.25rem;
+			font-weight: 500;
+			color: #f3f4f6;
+			display: block;
+		}
+		.metric-label {
+			font-size: 0.78rem;
+			color: var(--muted);
+		}
+		.diagram-card {
+			border: 1px solid var(--border);
+			background: #101217;
+			border-radius: 8px;
+			padding: 20px;
+			margin: 24px 0;
+			overflow: hidden;
+		}
+		.diagram-caption {
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+			flex-wrap: wrap;
+			gap: 8px;
+			margin-bottom: 14px;
+			font-family: var(--font-mono);
+			font-size: 0.75rem;
+			color: var(--muted);
+		}
+		.diagram-controls {
+			display: flex;
+			gap: 8px;
+		}
+		.btn-mini {
+			font-family: var(--font-mono);
+			font-size: 0.72rem;
+			background: #171a21;
+			color: var(--muted);
+			border: 1px solid var(--border);
+			padding: 4px 10px;
+			border-radius: 4px;
+			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		.btn-mini:hover, .btn-mini.active {
+			color: var(--text);
+			border-color: #4b5563;
+			background: #1f242e;
+		}
+		.code-block {
+			background: #111318;
+			border: 1px solid var(--border);
+			border-radius: 6px;
+			padding: 16px;
+			font-family: var(--font-mono);
+			font-size: 0.8rem;
+			color: #d1d5db;
+			overflow-x: auto;
+			line-height: 1.6;
+			margin: 16px 0 20px;
+		}
+		.code-block .comment { color: #6b7280; }
+		.code-block .accent { color: #93c5fd; }
+
+		/* SVG Animations */
+		@keyframes dashFlow {
+			to { stroke-dashoffset: -28; }
+		}
+		.flow-line {
+			stroke-dasharray: 6 8;
+			animation: dashFlow 1.4s linear infinite;
+		}
+		.flow-line-slow {
+			stroke-dasharray: 5 9;
+			animation: dashFlow 2.2s linear infinite;
+		}
+		@keyframes pulseNode {
+			0%, 100% { r: 6; opacity: 0.9; }
+			50% { r: 9; opacity: 0.4; }
+		}
+		.pulse-ring {
+			animation: pulseNode 2.4s ease-in-out infinite;
+		}
+		@keyframes cursorBlink {
+			0%, 49% { opacity: 1; }
+			50%, 100% { opacity: 0; }
+		}
+		.cursor-blink {
+			animation: cursorBlink 1s step-end infinite;
+		}
+
+		/* Split VNC + Terminal Simulation */
+		.sim-grid {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			gap: 12px;
+		}
+		.sim-pane {
+			border: 1px solid var(--border);
+			background: #0b0c10;
+			border-radius: 6px;
+			overflow: hidden;
+		}
+		.sim-bar {
+			background: #151820;
+			padding: 6px 10px;
+			font-family: var(--font-mono);
+			font-size: 0.72rem;
+			color: var(--muted);
+			border-bottom: 1px solid var(--border);
+			display: flex;
+			justify-content: space-between;
+		}
+		.sim-body {
+			padding: 12px;
+			font-family: var(--font-mono);
+			font-size: 0.74rem;
+			min-height: 145px;
+			color: #9ca3af;
+			line-height: 1.6;
+		}
+		.log-line {
+			opacity: 0;
+			transform: translateY(4px);
+			transition: all 0.25s ease;
+		}
+		.log-line.visible {
+			opacity: 1;
+			transform: translateY(0);
+		}
+		.log-ok { color: #86efac; }
+		.log-info { color: #93c5fd; }
+		.log-warn { color: #fcd34d; }
+
+		.vnc-mock {
+			position: relative;
+			height: 120px;
+			border: 1px dashed #262b36;
+			border-radius: 4px;
+			padding: 10px;
+			background: #0f1117;
+		}
+		.vnc-profile {
+			display: flex;
+			align-items: center;
+			gap: 10px;
+			margin-bottom: 10px;
+		}
+		.vnc-avatar {
+			width: 28px;
+			height: 28px;
+			border-radius: 50%;
+			background: #1f2937;
+			border: 1px solid #374151;
+		}
+		.vnc-btn {
+			display: inline-block;
+			font-size: 0.7rem;
+			padding: 3px 10px;
+			border-radius: 999px;
+			border: 1px solid #3b82f6;
+			color: #93c5fd;
+			margin-top: 6px;
+			transition: all 0.2s ease;
+		}
+		.vnc-btn.sent {
+			border-color: #22c55e;
+			color: #86efac;
+			background: rgba(34, 197, 94, 0.1);
+		}
+		.vnc-cursor {
+			position: absolute;
+			width: 10px;
+			height: 10px;
+			border-radius: 50%;
+			background: #93c5fd;
+			box-shadow: 0 0 8px rgba(147, 197, 253, 0.7);
+			transition: all 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+			pointer-events: none;
+		}
+
+		@media (max-width: 620px) {
+			.metrics-strip, .sim-grid {
+				grid-template-columns: 1fr;
+			}
+		}
+	</style>
 </head>
 <body>
 
 	<main class="container">
 		<header class="hero">
 			<div class="hero-top">
-				<h1>Outreach Workbench</h1>
+				<h1>Building Outreach Workbench</h1>
 				<nav class="nav">
-					<a href="index.html">&larr; Back to Portfolio</a>
+					<a href="index.html">&larr; Portfolio</a>
 				</nav>
 			</div>
+			<div class="article-meta">
+				<span>By Dillan Hoyos</span>
+				<span>&bull;</span>
+				<span>Automation, Computer Use &amp; Local-First AI</span>
+			</div>
 			<p class="subtitle">
-				A local-first, single-operator workspace for researching prospects and sending reviewed connection invitations over a persistent live browser.
+				How I went from running computer-use agents on my laptop to scaling LinkedIn outreach from 50 to 200 messages/week with VNC browsers, daily Codex cron jobs, and an automated 5 PM Investigator discovery graph.
 			</p>
 			<div class="links">
 				<a href="https://github.com/dillanhoyos/outreach-workbench" target="_blank" rel="noopener">GitHub Repository</a>
 			</div>
 		</header>
 
-		<section class="section">
-			<h2>Overview</h2>
-			<p class="section-note">
-				Outreach Workbench combines prospect research, a lightweight CRM, and sequential invitation sending in one local web app backed by SQLite, Docker Compose, and an authenticated JSON API.
+		<article class="section prose">
+			<h2>1. The Origin: Computer Use on My Laptop</h2>
+			<p>
+				I started building Outreach Workbench to automate my own LinkedIn outreach strategy. I had a LinkedIn Premium account and wanted to consistently build high-signal connections within one target industry.
 			</p>
-			<p class="section-note">
-				Instead of running headless scrapers with stored credentials, it embeds a live Chrome session via VNC so the operator signs in directly (including 2FA) and shares that single persistent browser across Research, Outreach, and Inbox reading.
+			<p>
+				At first, I ran everything directly on my local laptop using computer use inside the Codex application paired with a Chrome browser plugin. It worked surprisingly well—far better than doing every search and personalized invite by hand—but it had an obvious drawback: it took a long time to finish a batch and completely hijacked my computer while it ran.
 			</p>
-		</section>
 
-		<section class="section">
-			<h2>Engineering Challenges &amp; Design</h2>
-			<ul class="list">
+			<div class="metrics-strip">
+				<div class="metric-box">
+					<span class="metric-val">50 &rarr; 200</span>
+					<span class="metric-label">Messages per week</span>
+				</div>
+				<div class="metric-box">
+					<span class="metric-val">~500 / day</span>
+					<span class="metric-label">LinkedIn search rate limit</span>
+				</div>
+				<div class="metric-box">
+					<span class="metric-val">2 Crons</span>
+					<span class="metric-label">Daily outreach + 5 PM discovery</span>
+				</div>
+			</div>
+
+			<h2>2. Moving to a VM, Persistent VNC Chrome &amp; Daily Crons</h2>
+			<p>
+				Around September, after seeing how reliable computer use had become for multi-step web workflows, a simple question clicked: <em>why not run this on a cron job every day against my list of leads?</em>
+			</p>
+			<p>
+				I spun up a VM equipped with a persistent VNC-backed Chrome browser holding my signed-in LinkedIn session (so 2FA and cookies stayed intact without ever putting a LinkedIn password in an <code>.env</code> file). Inside a daily cron job, I spawned a <code>codex</code> CLI instance that pulled that day's target contacts from my CRM, navigated to each profile in the VNC browser, verified the recipient, and sent the reviewed invitations automatically.
+			</p>
+			<p>
+				Moving the workflow off my laptop and onto a scheduled VM immediately scaled my throughput from <strong>50 messages a week to 200 messages a week</strong>—without blocking my day-to-day engineering work.
+			</p>
+
+			<!-- Animated Architecture Diagram -->
+			<div class="diagram-card">
+				<div class="diagram-caption">
+					<span>FIG 1. THE TWO-CRON VM ARCHITECTURE (LIVE DATA FLOW)</span>
+					<div class="diagram-controls">
+						<button class="btn-mini active" data-mode="all" onclick="setDiagramMode('all', this)">Full Loop</button>
+						<button class="btn-mini" data-mode="outreach" onclick="setDiagramMode('outreach', this)">Daily Outreach</button>
+						<button class="btn-mini" data-mode="investigator" onclick="setDiagramMode('investigator', this)">5 PM Investigator</button>
+					</div>
+				</div>
+				<svg viewBox="0 0 680 250" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" id="arch-svg">
+					<defs>
+						<marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+							<path d="M 0 1 L 10 5 L 0 9 z" fill="#60a5fa"/>
+						</marker>
+						<marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+							<path d="M 0 1 L 10 5 L 0 9 z" fill="#4ade80"/>
+						</marker>
+					</defs>
+
+					<!-- VM Container Box -->
+					<rect x="14" y="14" width="652" height="222" rx="8" fill="#0d0f14" stroke="#1f2430" stroke-dasharray="4 4"/>
+					<text x="26" y="34" fill="#6b7280" font-family="JetBrains Mono, monospace" font-size="10">LOCAL VM / DOCKER COMPOSE</text>
+
+					<!-- Node: CRM / SQLite + Sheets -->
+					<g id="node-crm">
+						<rect x="255" y="92" width="170" height="64" rx="6" fill="#151922" stroke="#374151"/>
+						<text x="340" y="118" text-anchor="middle" fill="#f3f4f6" font-family="Inter, sans-serif" font-size="12" font-weight="600">CRM (SQLite / Sheets)</text>
+						<text x="340" y="138" text-anchor="middle" fill="#9ca3af" font-family="JetBrains Mono, monospace" font-size="10">Leads &bull; Receipts &bull; Status</text>
+					</g>
+
+					<!-- Node: Daily Outreach Cron -->
+					<g id="group-outreach">
+						<rect x="34" y="54" width="165" height="62" rx="6" fill="#131926" stroke="#3b82f6"/>
+						<text x="116" y="79" text-anchor="middle" fill="#93c5fd" font-family="JetBrains Mono, monospace" font-size="10">CRON: DAILY OUTREACH</text>
+						<text x="116" y="98" text-anchor="middle" fill="#e5e7eb" font-family="Inter, sans-serif" font-size="11">Codex CLI &rarr; 200/wk</text>
+
+						<!-- Line CRM -> Outreach -->
+						<path d="M 255 110 C 225 110, 225 85, 199 85" fill="none" stroke="#60a5fa" stroke-width="1.5" class="flow-line" marker-end="url(#arrow-blue)"/>
+						<!-- Line Outreach -> VNC -->
+						<path d="M 116 116 L 116 156" fill="none" stroke="#60a5fa" stroke-width="1.5" class="flow-line" marker-end="url(#arrow-blue)"/>
+					</g>
+
+					<!-- Node: Persistent VNC Chrome -->
+					<g id="node-vnc">
+						<rect x="34" y="158" width="165" height="58" rx="6" fill="#151922" stroke="#4b5563"/>
+						<text x="116" y="182" text-anchor="middle" fill="#f3f4f6" font-family="Inter, sans-serif" font-size="11" font-weight="600">Persistent VNC Chrome</text>
+						<text x="116" y="200" text-anchor="middle" fill="#9ca3af" font-family="JetBrains Mono, monospace" font-size="9.5">Signed-in LinkedIn + 2FA</text>
+					</g>
+
+					<!-- Node: 5 PM Investigator Cron -->
+					<g id="group-investigator">
+						<rect x="480" y="54" width="168" height="62" rx="6" fill="#111d18" stroke="#22c55e"/>
+						<text x="564" y="79" text-anchor="middle" fill="#86efac" font-family="JetBrains Mono, monospace" font-size="10">CRON: 5:00 PM INVESTIGATOR</text>
+						<text x="564" y="98" text-anchor="middle" fill="#e5e7eb" font-family="Inter, sans-serif" font-size="11">Web Search + Graph</text>
+
+						<!-- Node: Rate Limiter -->
+						<rect x="480" y="158" width="168" height="58" rx="6" fill="#151922" stroke="#374151"/>
+						<text x="564" y="182" text-anchor="middle" fill="#f3f4f6" font-family="Inter, sans-serif" font-size="11" font-weight="600">Rate-Limited Discovery</text>
+						<text x="564" y="200" text-anchor="middle" fill="#fcd34d" font-family="JetBrains Mono, monospace" font-size="9.5">&le; 500 searches / day</text>
+
+						<!-- Line Investigator -> Rate Limiter -->
+						<path d="M 564 116 L 564 156" fill="none" stroke="#4ade80" stroke-width="1.5" class="flow-line-slow" marker-end="url(#arrow-green)"/>
+						<!-- Line Rate Limiter -> CRM -->
+						<path d="M 480 185 C 445 185, 455 135, 425 135" fill="none" stroke="#4ade80" stroke-width="1.5" class="flow-line-slow" marker-end="url(#arrow-green)"/>
+						<!-- Line CRM -> Investigator (seed profiles) -->
+						<path d="M 425 110 C 455 110, 455 85, 480 85" fill="none" stroke="#4ade80" stroke-width="1.5" class="flow-line-slow" marker-end="url(#arrow-green)"/>
+					</g>
+				</svg>
+			</div>
+
+			<h2>3. The Lead Bottleneck &amp; the 5 PM "Investigator" Routine</h2>
+			<p>
+				Scaling to 200 messages a week created a brand-new problem: I was burning through my lead list way too fast. Rather than manually hunting for prospects every evening, I added a second cron job at <strong>5:00 PM</strong>—a routine I called the <strong>Investigator</strong>.
+			</p>
+			<p>
+				The Investigator reads the profiles already in my CRM alongside the exact ICP criteria I'm targeting. It combines <strong>web search</strong> with <strong>LinkedIn computer use</strong> to map out a graph of related people—connected by past jobs, current roles, shared teams, and overlapping projects—and writes the most aligned candidates back into my spreadsheet CRM.
+			</p>
+
+			<!-- Animated Discovery Graph SVG -->
+			<div class="diagram-card">
+				<div class="diagram-caption">
+					<span>FIG 2. INVESTIGATOR GRAPH TRAVERSAL (PAST JOBS, CURRENT WORK &amp; WEB SEARCH)</span>
+					<span style="color:#86efac;">Rate Guard: &le; 500 pages/day</span>
+				</div>
+				<svg viewBox="0 0 680 190" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+					<!-- Edges -->
+					<line x1="110" y1="95" x2="270" y2="48" stroke="#374151" stroke-width="1.5" class="flow-line-slow"/>
+					<line x1="110" y1="95" x2="270" y2="142" stroke="#374151" stroke-width="1.5" class="flow-line-slow"/>
+					<line x1="270" y1="48" x2="455" y2="38" stroke="#22c55e" stroke-width="1.5" class="flow-line"/>
+					<line x1="270" y1="48" x2="455" y2="95" stroke="#22c55e" stroke-width="1.5" class="flow-line"/>
+					<line x1="270" y1="142" x2="455" y2="95" stroke="#60a5fa" stroke-width="1.5" class="flow-line"/>
+					<line x1="270" y1="142" x2="455" y2="152" stroke="#60a5fa" stroke-width="1.5" class="flow-line"/>
+					<line x1="455" y1="95" x2="600" y2="95" stroke="#9ca3af" stroke-width="1.5" class="flow-line"/>
+
+					<!-- Edge Labels -->
+					<text x="182" y="60" fill="#9ca3af" font-family="JetBrains Mono, monospace" font-size="9">past company</text>
+					<text x="176" y="138" fill="#9ca3af" font-family="JetBrains Mono, monospace" font-size="9">web search</text>
+					<text x="352" y="34" fill="#86efac" font-family="JetBrains Mono, monospace" font-size="9">current team</text>
+					<text x="352" y="160" fill="#93c5fd" font-family="JetBrains Mono, monospace" font-size="9">shared project</text>
+
+					<!-- Seed Node -->
+					<circle cx="110" cy="95" r="8" fill="#60a5fa" class="pulse-ring"/>
+					<circle cx="110" cy="95" r="6" fill="#93c5fd"/>
+					<text x="110" y="122" text-anchor="middle" fill="#e5e7eb" font-family="Inter, sans-serif" font-size="11" font-weight="500">CRM Seed Profile</text>
+
+					<!-- Mid Nodes -->
+					<circle cx="270" cy="48" r="6" fill="#4ade80"/>
+					<text x="270" y="30" text-anchor="middle" fill="#d1d5db" font-family="Inter, sans-serif" font-size="10">Former Colleague</text>
+
+					<circle cx="270" cy="142" r="6" fill="#60a5fa"/>
+					<text x="270" y="166" text-anchor="middle" fill="#d1d5db" font-family="Inter, sans-serif" font-size="10">Industry Mention</text>
+
+					<!-- Discovered Candidate Nodes -->
+					<circle cx="455" cy="38" r="5" fill="#86efac"/>
+					<circle cx="455" cy="95" r="6" fill="#86efac"/>
+					<circle cx="455" cy="152" r="5" fill="#93c5fd"/>
+					<text x="455" y="176" text-anchor="middle" fill="#9ca3af" font-family="JetBrains Mono, monospace" font-size="9.5">Aligned Candidates</text>
+
+					<!-- CRM Sink -->
+					<rect x="556" y="75" width="96" height="40" rx="5" fill="#151922" stroke="#4ade80"/>
+					<text x="604" y="99" text-anchor="middle" fill="#86efac" font-family="JetBrains Mono, monospace" font-size="10">+ Saved to CRM</text>
+				</svg>
+			</div>
+
+			<h2>4. Hitting the ~500/Day Rate Limit &amp; Designing Guardrails</h2>
+			<p>
+				Joining LinkedIn's relationship graph with web search worked so well that the discovery engine could surface up to <strong>500 highly aligned leads a day</strong>. That's also right where LinkedIn rate-limits navigation (~500 page searches per day).
+			</p>
+			<p>
+				To keep the account safe and the pipeline predictable, I built strict rate limiting into the discovery engine along with hard safety guardrails on the outreach runner:
+			</p>
+			<ul class="list" style="margin: 16px 0 24px;">
 				<li>
 					<div class="row-head">
-						<strong>1. Safe Browser Automation &amp; Idempotency</strong>
-						<span class="meta">State &amp; Verification</span>
+						<strong>Pre-Send Verification &amp; <code>uncertain</code> States</strong>
+						<span class="meta">Idempotency</span>
 					</div>
-					<p>Automated outreach fails badly when UI selectors shift or network requests time out. Before sending a single invitation, the outreach runner verifies the active browser session, recipient name, and company on the page. If a send outcome is ambiguous, it is marked <code>uncertain</code> and blocked from automatic retries.</p>
+					<p>Before clicking Send, the runner verifies the browser session, recipient name, and company on the live page. If a network hiccup or UI change leaves the outcome ambiguous, the lead is marked <code>uncertain</code> and blocked from automatic retries.</p>
 				</li>
 				<li>
 					<div class="row-head">
-						<strong>2. Isolating Demo &amp; Live Environments</strong>
-						<span class="meta">SQLite &bull; Docker</span>
+						<strong>Isolated Demo vs. Live Databases</strong>
+						<span class="meta">SQLite Volumes</span>
 					</div>
-					<p>To let anyone test the full workflow without external accounts, demo mode runs against a separate SQLite database with fixed fictional leads. Live mode uses its own database volume and VNC-backed browser profile, ensuring fictional test contacts can never be sent in live mode.</p>
-				</li>
-				<li>
-					<div class="row-head">
-						<strong>3. Bounded AI Assistance</strong>
-						<span class="meta">Codex &bull; Jev</span>
-					</div>
-					<p>AI is constrained to planning and disambiguation rather than autonomous sending. Codex prepares a research plan for human review before bounded browser discovery runs, and optional Jev assistance only helps select among visible Connect controls on a verified profile—it cannot invent URLs or bypass approvals.</p>
-				</li>
-				<li>
-					<div class="row-head">
-						<strong>4. Long-Running Jobs &amp; Local-First Ops</strong>
-						<span class="meta">Python &bull; Compose</span>
-					</div>
-					<p>Browser research and sequential batches run asynchronously and return a job ID immediately, with the UI polling job history. The entire stack runs as a non-root container bound to localhost with no external hosting required.</p>
+					<p>Demo mode uses a separate SQLite database with fictional leads so anyone can test the full UI without external accounts—and fictional records can never leak into a live browser send.</p>
 				</li>
 			</ul>
-		</section>
+
+			<h2>5. Packaging It for Everyone: Dockerized Outreach Workbench</h2>
+			<p>
+				Once the two-cron VM setup was running smoothly, I realized other founders and engineers would want a clean way to run automated discovery and reviewed outreach without dedicating their main laptop to it. That's why I open-sourced <strong>Outreach Workbench</strong> as a self-contained Docker Compose stack.
+			</p>
+
+			<div class="code-block">
+<span class="comment"># 1. Clone and generate local auth &amp; VNC passwords</span>
+git clone https://github.com/dillanhoyos/outreach-workbench.git
+cd outreach-workbench
+python3 scripts/setup.py
+
+<span class="comment"># 2. Start the account-free demo (or add --profile live for VNC Chrome)</span>
+<span class="accent">docker compose --profile live up --build -d</span>
+
+<span class="comment"># 3. Example cron schedule inside your VM</span>
+<span class="comment"># 09:00 AM — Daily reviewed outreach batch</span>
+0 9 * * 1-5  curl -s -X POST http://localhost:8080/api/outreach/run -H "Authorization: Bearer $WORKBENCH_TOKEN"
+<span class="comment"># 05:00 PM — Investigator discovery routine (rate-limited)</span>
+0 17 * * 1-5 curl -s -X POST http://localhost:8080/api/discovery/run -H "Authorization: Bearer $WORKBENCH_TOKEN"
+			</div>
+
+			<!-- Interactive Live Simulation of VNC + Cron Runner -->
+			<div class="diagram-card">
+				<div class="diagram-caption">
+					<span>FIG 3. INTERACTIVE SIMULATION — CRON RUNNER &amp; EMBEDDED VNC BROWSER</span>
+					<button class="btn-mini active" onclick="runSimulation()">Replay Run</button>
+				</div>
+				<div class="sim-grid">
+					<div class="sim-pane">
+						<div class="sim-bar"><span>codex-cron-runner</span><span>localhost:8080</span></div>
+						<div class="sim-body" id="sim-logs"></div>
+					</div>
+					<div class="sim-pane">
+						<div class="sim-bar"><span>VNC Browser (Chrome)</span><span>:5900</span></div>
+						<div class="sim-body">
+							<div class="vnc-mock" id="vnc-mock">
+								<div class="vnc-profile">
+									<div class="vnc-avatar"></div>
+									<div>
+										<div style="color:#e5e7eb; font-weight:500;">Alex Rivera</div>
+										<div style="font-size:0.68rem; color:#9ca3af;">VP Infrastructure &bull; FinGrid</div>
+									</div>
+								</div>
+								<div style="font-size:0.68rem; color:#6b7280;" id="vnc-status">Waiting for job...</div>
+								<span class="vnc-btn" id="vnc-btn">Connect</span>
+								<div class="vnc-cursor" id="vnc-cursor" style="top:18px; left:20px;"></div>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<p>
+				Everything—the web UI, authenticated JSON API, SQLite state volume, and optional VNC browser—runs inside a single non-root Docker Compose stack bound to <code>localhost</code>. You can run it in a lightweight VM or on your laptop in the background, sign into LinkedIn directly inside the embedded VNC viewer, and let the daily crons handle the heavy lifting.
+			</p>
+		</article>
 
 		<footer class="footer">
 			<span>&copy; 2026 Dillan Hoyos</span>
 			<a href="index.html">Back to Portfolio</a>
 		</footer>
 	</main>
+
+	<script>
+		function setDiagramMode(mode, btn) {
+			document.querySelectorAll('.diagram-controls .btn-mini').forEach(b => b.classList.remove('active'));
+			btn.classList.add('active');
+			const outreach = document.getElementById('group-outreach');
+			const inv = document.getElementById('group-investigator');
+			outreach.style.opacity = (mode === 'all' || mode === 'outreach') ? '1' : '0.2';
+			inv.style.opacity = (mode === 'all' || mode === 'investigator') ? '1' : '0.2';
+		}
+
+		let simTimers = [];
+		function runSimulation() {
+			simTimers.forEach(clearTimeout);
+			simTimers = [];
+			const logsEl = document.getElementById('sim-logs');
+			const cursor = document.getElementById('vnc-cursor');
+			const status = document.getElementById('vnc-status');
+			const btn = document.getElementById('vnc-btn');
+
+			logsEl.innerHTML = '';
+			btn.textContent = 'Connect';
+			btn.classList.remove('sent');
+			status.textContent = 'Session active (LinkedIn)';
+			cursor.style.top = '18px';
+			cursor.style.left = '20px';
+
+			const steps = [
+				{ t: 200, cls: 'log-info', text: '[09:00:01] Cron triggered: daily_outreach' },
+				{ t: 900, cls: '', text: '[09:00:02] Loaded 1 lead from SQLite CRM', move: { top: '34px', left: '110px' }, st: 'Verifying name & company...' },
+				{ t: 1700, cls: 'log-ok', text: '[09:00:04] Match verified: Alex Rivera @ FinGrid', move: { top: '82px', left: '42px' }, st: 'Attaching reviewed note...' },
+				{ t: 2600, cls: 'log-ok', text: '[09:00:06] Invite sent & receipt stored', sent: true, st: 'Invitation sent (1/40 today)' },
+				{ t: 3500, cls: 'log-warn', text: '[17:00:00] Next: Investigator cron (<=500/day)' }
+			];
+
+			steps.forEach(step => {
+				simTimers.push(setTimeout(() => {
+					const div = document.createElement('div');
+					div.className = 'log-line ' + step.cls;
+					div.textContent = step.text;
+					logsEl.appendChild(div);
+					requestAnimationFrame(() => div.classList.add('visible'));
+					if (step.move) {
+						cursor.style.top = step.move.top;
+						cursor.style.left = step.move.left;
+					}
+					if (step.st) status.textContent = step.st;
+					if (step.sent) {
+						btn.textContent = 'Pending ✓';
+						btn.classList.add('sent');
+					}
+				}, step.t));
+			});
+		}
+
+		runSimulation();
+	</script>
 
 </body>
 </html>
