@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="description" content="Neural Audio Lab — Engineering write-up by Dillan Hoyos on modeling analog audio effects with PyTorch, LSTMs, TCNs, and browser/ONNX inference.">
+	<title>Neural Audio Lab — Dillan Hoyos</title>
+
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+	<link rel="stylesheet" href="css/minimal.css">
+</head>
+<body>
+
+	<main class="container">
+		<header class="hero">
+			<div class="hero-top">
+				<h1>Neural Audio Lab</h1>
+				<nav class="nav">
+					<a href="index.html">&larr; Back to Portfolio</a>
+				</nav>
+			</div>
+			<p class="subtitle">
+				An open-source PyTorch pipeline for modeling analog audio effects from paired dry/wet 48 kHz recordings, with CPU and browser runtime exports.
+			</p>
+			<div class="links">
+				<a href="https://github.com/dillanhoyos/neural-audio-lab" target="_blank" rel="noopener">GitHub Repository</a>
+			</div>
+		</header>
+
+		<section class="section">
+			<h2>Overview</h2>
+			<p class="section-note">
+				Neural Audio Lab trains compact neural networks—LSTMs and Temporal Convolutional Networks (TCNs)—to replicate hardware guitar pedals and analog processors (such as the OD300 overdrive and ToneTwist targets) directly from paired dry input and wet output audio.
+			</p>
+			<p class="section-note">
+				The pipeline covers dataset preparation, training with truncated backpropagation, spectral &amp; perceptual evaluation, and exporting trained checkpoints to ONNX and RTNeural WebAssembly for live browser playback.
+			</p>
+		</section>
+
+		<section class="section">
+			<h2>Engineering Challenges &amp; Design</h2>
+			<ul class="list">
+				<li>
+					<div class="row-head">
+						<strong>1. Stateful Streaming &amp; Truncated BPTT</strong>
+						<span class="meta">PyTorch &bull; 48 kHz</span>
+					</div>
+					<p>Audio effects have memory, so models cannot process isolated short clips without clicking at boundaries. Training streams 2,400-sample chunks continuously while carrying LSTM hidden state across chunks and detaching the gradient graph between steps, excluding the first 64 samples after any stream reset.</p>
+				</li>
+				<li>
+					<div class="row-head">
+						<strong>2. Perceptual vs. Waveform Loss</strong>
+						<span class="meta">MRSTFT &bull; Mel Loss</span>
+					</div>
+					<p>Waveform MSE alone under-penalizes high-frequency harmonic distortion and aliasing. The training configs compare time-domain MSE/MAE against multi-resolution STFT (MRSTFT) and mel-spectral losses to match both transient response and tonal character.</p>
+				</li>
+				<li>
+					<div class="row-head">
+						<strong>3. Knob Conditioning &amp; Model Size Budgets</strong>
+						<span class="meta">FiLM &bull; TCN / LSTM</span>
+					</div>
+					<p>To model adjustable hardware knobs without retraining per setting, per-sample control values are injected via FiLM conditioning. Models are kept small (starting from a 16-unit, 1,233-parameter LSTM baseline) so they run comfortably on CPU.</p>
+				</li>
+				<li>
+					<div class="row-head">
+						<strong>4. Browser &amp; Real-Time Parity</strong>
+						<span class="meta">ONNX &bull; RTNeural WASM</span>
+					</div>
+					<p>Exporting models to ONNX Runtime and RTNeural WebAssembly introduces subtle floating-point and buffer-handling differences. Automated parity tests verify that browser AudioWorklet outputs match native PyTorch reference renders.</p>
+				</li>
+			</ul>
+		</section>
+
+		<footer class="footer">
+			<span>&copy; 2026 Dillan Hoyos</span>
+			<a href="index.html">Back to Portfolio</a>
+		</footer>
+	</main>
+
+</body>
+</html>
